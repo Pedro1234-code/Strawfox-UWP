@@ -34,7 +34,25 @@ ac_add_options --disable-tests
 ac_add_options --enable-optimize
 ac_add_options --disable-debug
 ac_add_options --enable-release
-ac_add_options --disable-lto
+ac_add_options --enable-lto=thin
+
+# mach build instruments Gecko, collects a profile on the build PC, then rebuilds.
+# Reuse the prepared profile by default for incremental builds. Set GECKO_W10M_PGO=1 to collect a fresh profile in a separate object directory, or 0 to build without PGO.
+case "${GECKO_W10M_PGO:-use}" in
+    use)
+        pgo_dir="${GECKO_W10M_OBJ:-C:/rw-obj}/pgo-profile-use"
+        if [ ! -s "$pgo_dir/merged.profdata" ] || [ ! -s "$pgo_dir/en-US.log" ]; then
+            echo "Missing PGO profile or jar log in $pgo_dir" >&2
+            exit 1
+        fi
+        ac_add_options --enable-profile-use
+        ac_add_options --with-pgo-profile-path="$pgo_dir/merged.profdata"
+        ac_add_options --with-pgo-jarlog="$pgo_dir/en-US.log"
+        ;;
+    1) ac_add_options MOZ_PGO=1 ;;
+    0) ;;
+    *) echo "GECKO_W10M_PGO must be 0, 1, or use" >&2; exit 1 ;;
+esac
 
 # Reuse cached C/C++ and Rust compilation results in subsequent builds.
 ac_add_options --with-ccache=sccache
