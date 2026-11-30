@@ -35,7 +35,7 @@
   <Identity
       Name="Microsoft.MicrosoftEdge.Gecko"
       Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
-      Version="155.0.16.140"
+      Version="160.0.16.140"
       ProcessorArchitecture="x64" />
 
   <mp:PhoneIdentity
@@ -93,19 +93,19 @@
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="http">
             <uap:Logo>Assets\Square44x44Logo.png</uap:Logo>
-            <uap:DisplayName>Gecko</uap:DisplayName>
+            <uap:DisplayName>Strawfox</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="https">
             <uap:Logo>Assets\Square44x44Logo.png</uap:Logo>
-            <uap:DisplayName>Gecko</uap:DisplayName>
+            <uap:DisplayName>Strawfox</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="gecko">
             <uap:Logo>Assets\Square44x44Logo.png</uap:Logo>
-            <uap:DisplayName>Gecko</uap:DisplayName>
+            <uap:DisplayName>Strawfox</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
 

@@ -1,5 +1,10 @@
 #include "pch.h"
 
+#include <optional>
+#include <vector>
+#include <winrt/Windows.Graphics.Imaging.h>
+#include <winrt/Windows.Storage.Streams.h>
+
 #include "client/EngineView.h"
 #include <winrt/Windows.System.Profile.h>
 
@@ -172,7 +177,147 @@ void StoreClipboardText(std::wstring text) {
   ++gClipboardSequence;
 }
 
-void RefreshClipboardText() noexcept {
+constexpr int32_t kMaxClipboardImageBytes = 64 * 1024 * 1024;
+constexpr uint64_t kMaxClipboardImagePixels = 16 * 1024 * 1024;
+std::vector<uint8_t> gClipboardImage;
+uint64_t gClipboardImageGeneration = 0;
+uint64_t gClipboardReadGeneration = 0;
+
+using winrt::Windows::ApplicationModel::DataTransfer::Clipboard;
+using winrt::Windows::ApplicationModel::DataTransfer::DataPackage;
+using winrt::Windows::ApplicationModel::DataTransfer::DataPackageView;
+using winrt::Windows::ApplicationModel::DataTransfer::StandardDataFormats;
+using namespace winrt::Windows::Storage::Streams;
+
+void StoreClipboardImage(uint64_t generation, std::vector<uint8_t> image) {
+  std::lock_guard<std::mutex> lock(gClipboardMutex);
+  if (generation == gClipboardReadGeneration && gClipboardImage != image) {
+    gClipboardImage = std::move(image);
+    ++gClipboardSequence;
+  }
+}
+
+winrt::fire_and_forget RefreshClipboardImage(DataPackageView content,
+                                           uint64_t generation) {
+  using namespace winrt::Windows::Graphics::Imaging;
+  try {
+    if (content && content.Contains(StandardDataFormats::Bitmap())) {
+      auto reference = co_await content.GetBitmapAsync();
+      auto source = co_await reference.OpenReadAsync();
+      if (source.Size() && source.Size() <= kMaxClipboardImageBytes) {
+        auto decoder = co_await BitmapDecoder::CreateAsync(source);
+        if (uint64_t{decoder.PixelWidth()} * decoder.PixelHeight() <=
+            kMaxClipboardImagePixels) {
+          IRandomAccessStream png = source;
+          if (decoder.DecoderInformation().CodecId() !=
+              BitmapDecoder::PngDecoderId()) {
+            auto bitmap = co_await decoder.GetSoftwareBitmapAsync();
+            png = InMemoryRandomAccessStream();
+            auto encoder =
+                co_await BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(),
+                                                    png);
+            encoder.SetSoftwareBitmap(bitmap);
+            co_await encoder.FlushAsync();
+          }
+          const uint64_t size = png.Size();
+          if (size && size <= kMaxClipboardImageBytes) {
+            std::vector<uint8_t> image(static_cast<size_t>(size));
+            DataReader reader(png.GetInputStreamAt(0));
+            if (co_await reader.LoadAsync(static_cast<uint32_t>(size)) == size) {
+              reader.ReadBytes(image);
+              StoreClipboardImage(generation, std::move(image));
+              co_return;
+            }
+          }
+        }
+      }
+    }
+  } catch (...) {
+  }
+  StoreClipboardImage(generation, {});
+}
+
+winrt::fire_and_forget PublishClipboardImage(std::vector<uint8_t> image,
+                                           std::optional<std::wstring> text,
+                                           uint64_t generation) {
+  try {
+    InMemoryRandomAccessStream stream;
+    DataWriter writer(stream.GetOutputStreamAt(0));
+    writer.WriteBytes(image);
+    if (co_await writer.StoreAsync() != image.size()) {
+      co_return;
+    }
+    writer.DetachStream();
+
+    {
+      std::lock_guard<std::mutex> lock(gClipboardMutex);
+      if (generation != gClipboardImageGeneration) {
+        co_return;
+      }
+    }
+
+    DataPackage package;
+    package.SetBitmap(RandomAccessStreamReference::CreateFromStream(stream));
+    if (text) {
+      package.SetText(winrt::hstring(*text));
+    }
+    Clipboard::SetContent(package);
+    Clipboard::Flush();
+  } catch (winrt::hresult_error const& error) {
+    Log::Write(L"clipboard: system image write failed",
+               std::wstring(error.message()));
+  } catch (...) {
+  }
+}
+
+int32_t WriteClipboardImage(const uint8_t* data, int32_t size,
+                            const uint16_t* text, int32_t length) noexcept {
+  if (!data || size <= 0 || size > kMaxClipboardImageBytes || length < 0 ||
+      !gUiDispatcher) {
+    return 0;
+  }
+  try {
+    std::vector<uint8_t> image(data, data + size);
+    std::optional<std::wstring> value;
+    if (text) {
+      value.emplace(reinterpret_cast<const wchar_t*>(text),
+                    static_cast<size_t>(length));
+    }
+    uint64_t generation;
+    {
+      std::lock_guard<std::mutex> lock(gClipboardMutex);
+      gClipboardImage = image;
+      gClipboardText = value.value_or(std::wstring{});
+      generation = ++gClipboardImageGeneration;
+      ++gClipboardReadGeneration;
+      ++gClipboardSequence;
+    }
+    gUiDispatcher.RunAsync(
+        winrt::Windows::UI::Core::CoreDispatcherPriority::Normal,
+        [image = std::move(image), value = std::move(value), generation]() mutable {
+          PublishClipboardImage(std::move(image), std::move(value), generation);
+        });
+    return 1;
+  } catch (...) {
+    return 0;
+  }
+}
+
+int32_t ReadClipboardImage(uint8_t* destination, int32_t capacity) noexcept {
+  std::lock_guard<std::mutex> lock(gClipboardMutex);
+  const auto size = static_cast<int32_t>(gClipboardImage.size());
+  if (destination) {
+    if (capacity != size) {
+      return -1;
+    }
+    if (size) {
+      memcpy(destination, gClipboardImage.data(), size);
+    }
+  }
+  return size;
+}
+
+void RefreshClipboard() noexcept {
   if (!gUiDispatcher) return;
   try {
     gUiDispatcher.RunAsync(
@@ -182,6 +327,12 @@ void RefreshClipboardText() noexcept {
             using winrt::Windows::ApplicationModel::DataTransfer::
                 StandardDataFormats;
             auto content = Clipboard::GetContent();
+            uint64_t generation;
+            {
+              std::lock_guard<std::mutex> lock(gClipboardMutex);
+              generation = ++gClipboardReadGeneration;
+            }
+            RefreshClipboardImage(content, generation);
             if (!content || !content.Contains(StandardDataFormats::Text())) {
               StoreClipboardText({});
               return;
@@ -247,7 +398,14 @@ int32_t ReadClipboardText(uint16_t* destination, int32_t capacity) noexcept {
 }
 
 void ClearClipboard() noexcept {
-  StoreClipboardText({});
+  {
+    std::lock_guard<std::mutex> lock(gClipboardMutex);
+    ++gClipboardImageGeneration;
+    ++gClipboardReadGeneration;
+    gClipboardImage.clear();
+    gClipboardText.clear();
+    ++gClipboardSequence;
+  }
   if (!gUiDispatcher) return;
   try {
     gUiDispatcher.RunAsync(
@@ -536,8 +694,8 @@ EngineView::EngineView(int32_t pixelWidth, int32_t pixelHeight,
   std::call_once(gClipboardWatchOnce, [] {
     try {
       winrt::Windows::ApplicationModel::DataTransfer::Clipboard::ContentChanged(
-          [](auto const&, auto const&) { RefreshClipboardText(); });
-      RefreshClipboardText();
+          [](auto const&, auto const&) { RefreshClipboard(); });
+      RefreshClipboard();
     } catch (winrt::hresult_error const& error) {
       Log::Write(L"clipboard: system clipboard unavailable",
                  std::wstring(error.message()));
@@ -968,6 +1126,13 @@ bool EngineView::Resolve() {
         ::GetProcAddress(xul, "gecko_w10m_set_clipboard_broker"));
     if (setClipboardBroker) {
       setClipboardBroker(&gClipboardBroker);
+      using SetImageBrokerFn =
+          void (*)(decltype(&WriteClipboardImage), decltype(&ReadClipboardImage));
+      auto setImageBroker = reinterpret_cast<SetImageBrokerFn>(
+          ::GetProcAddress(xul, "gecko_w10m_set_clipboard_image_broker"));
+      if (setImageBroker) {
+        setImageBroker(&WriteClipboardImage, &ReadClipboardImage);
+      }
       gClipboardBrokerInstalled = true;
       Log::Write(L"clipboard: Gecko headless clipboard connected to the system");
     } else {

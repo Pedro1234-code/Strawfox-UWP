@@ -65,15 +65,18 @@ COUNTER="$APP/build-number.txt"
 BUILD="$(( $(tr -cd '0-9' < "$COUNTER") + 1 ))"
 echo "$BUILD" > "$COUNTER"
 
-# The first three fields are the engine's own version, from the Firefox tree
-# the package carries (browser/config/version.txt: "155.0.1" -> 155.0.1, and
-# a pre-release such as "156.0a1" -> 156.0.0); the fourth is the build number.
-BASE="$(python - "$(cygpath -w "$ROOT/engine/firefox/browser/config/version.txt")" <<'PY'
+# Keep the package version at least as high as the version in its manifest.
+# The engine version can be lower than the package version.
+# The fourth field is the build number.
+BASE="$(python - "$(cygpath -w "$ROOT/engine/firefox/browser/config/version.txt")" "$(cygpath -w "$APP/Package.appxmanifest")" <<'PY'
 import re, sys
 text = open(sys.argv[1], encoding="utf-8").read().strip()
 parts = [int(p) for p in re.findall(r"\d+", text.split("a")[0].split("b")[0])][:3]
 parts += [0] * (3 - len(parts))
-print(".".join(str(p) for p in parts))
+import xml.etree.ElementTree as ET
+identity = ET.parse(sys.argv[2]).getroot().find("{*}Identity")
+package_base = [int(p) for p in identity.attrib["Version"].split(".")[:3]]
+print(".".join(str(p) for p in max(parts, package_base)))
 PY
 )"
 if ! [[ "$BASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then

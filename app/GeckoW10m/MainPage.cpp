@@ -96,7 +96,7 @@ MainPage::MainPage() {
                    (value.back() == '\n' || value.back() == '\r')) {
               value.pop_back();
             }
-            line += L", Gecko " +
+            line += L", Strawfox " +
                     std::wstring(value.begin(), value.end());
             break;
           }
@@ -508,7 +508,7 @@ void MainPage::BuildUi() {
   contentHost_ = Border();
   contentHost_.Background(Brush(ContentBg()));
   statusText_ = TextBlock();
-  statusText_.Text(L"Gecko");
+  statusText_.Text(L"Strawfox");
   statusText_.HorizontalAlignment(HorizontalAlignment::Center);
   statusText_.VerticalAlignment(VerticalAlignment::Center);
   statusText_.TextWrapping(TextWrapping::Wrap);

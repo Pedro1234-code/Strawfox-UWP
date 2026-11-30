@@ -45,3 +45,11 @@ obj-arm-uwp/
 /app/.vs
 /app_ShellIntegration
 /app_ShellIntegrationold
+/app_storebuild/GeckoW10m/x64
+/app_storebuild/x64/Release/GeckoW10m/AppX
+/app_storebuild/GeckoW10m/GeckoW10m/x64
+/app_storebuild/GeckoW10m/BundleArtifacts
+/app_storebuild/.vs
+/app_storebuild/AppPackages
+/app_storebuild/x64
+/app_storebuild/GeckoW10m/AppPackages
