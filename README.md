@@ -16,9 +16,11 @@ Comparison with the Xbox's built-in Edge browser:
 | Capability | Edge on Xbox | Strawfox |
 | --- | --- | --- |
 | USB mouse input | Native mouse support | Native mouse support |
+| System PWA support | Unavailable | PWAs can be installed and appear on Xbox like any other app/game |
 | Memory available to the browser | Subject to Edge's Xbox memory limit | Up to 5 GB available to the app |
 | Tabs in the background | No background multi-tab browsing | Multiple tabs can remain active in the background |
 | Download files | Not available | Available* |
+| Game Controls | Available | Available |
 | Upload files | Not available | Available through the system file picker |
 | Add-ons | Not available | Firefox add-ons supported |
 | Developer tools | Not available | Inspector and Developer Tools included |
@@ -32,6 +34,28 @@ Comparison with the Xbox's built-in Edge browser:
 - I can't guarantee compatibility with all addons.
 - Some problems with video playback on movie sites.
 - Canvas2D not available yet.
+
+## PWA support
+<img width="1920" height="1080" alt="Screenshot_2026-12-14_11-39-54" src="https://github.com/user-attachments/assets/b64b9a44-13c8-4ed9-9697-962c5b996b18" />
+
+Strawfox supports the installation of any site/web game to the Xbox console, appearing like any other app/game you have installed on Dev Mode.
+It packs and signs the package and deploys it through Xbox Device Portal APIs.
+
+By default, it uses the site's favicon, but the user can choose a custom image as the app's icon.
+
+You can also export the PWA's APPX, it requires Strawfox Browser to be installed on the target device.
+
+The PWAs launch on Strawfox with the browser's bar collapsed. In the context menu there's an option "Exit to Strawfox".
+
+This requires acess to loopback every time the console restarts. The instructions are here: https://github.com/Pedro1234-code/DesktopMode_uwp/blob/main/LOOPBACK.md
+
+## Gamepad Mode
+
+When a website request gamepad input, Strawfox can enable Game Controls.
+
+To enable Gamepad input on game, press and hold the right stick (R3) for about a second.
+
+To leave and enable back the cursor, press the Menu ☰ button for one second. 
 
 ## Issues
 
@@ -55,7 +79,7 @@ things a browser engine needs. Each is handled:
 |---|---|
 | **JIT / executable memory** | The `codeGeneration` restricted capability + `VirtualAllocFromApp` / `VirtualProtectFromApp`. A force-included compat header remaps the allocators tree-wide; ARM I-cache flushing is added by a small wrapper. |
 | **No child processes** | Gecko is built **single-process** (`MOZ_FORCE_DISABLE_E10S=1`). |
-| **Storage / filesystem** | Uses the app's LocalStorage for Downloads, profile, addons, etc. |
+| **Storage / filesystem** | Uses the app's LocalStorage for profile, addons, etc. |
 
 Full detail: [`docs/PORTING-W10M.md`](docs/PORTING-W10M.md).
 
@@ -80,6 +104,9 @@ engine/firefox/       Gecko submodule pinned to the Strawfox fork
 Strawfox has two build steps: compile the Gecko engine, then build and package
 the standalone UWP host in Visual Studio. The ARM32/Windows Phone scripts and
 patches in this repository are historical references.
+
+Alternatively you can download the precompiled engine from a Desktop Mode release, extract the package and copy the engine to C:\rw-obj\dist\bin. The list of files and folders to be copied are here: https://github.com/Pedro1234-code/DesktopMode_uwp/blob/main/EngineFiles.md 
+This allows to skip the steps below and build only the host, saving you days.
 
 ### Prerequisites
 
