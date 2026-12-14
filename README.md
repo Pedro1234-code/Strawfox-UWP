@@ -33,6 +33,7 @@ Comparison with the Xbox's built-in Edge browser:
 - No sandbox, due to the nature of the UWP isolated environment.
 - I can't guarantee compatibility with all addons.
 - Some problems with video playback on movie sites.
+- NFSU2 can take up to 2 minutes loading.
 - Canvas2D not available yet.
 
 ## PWA support
