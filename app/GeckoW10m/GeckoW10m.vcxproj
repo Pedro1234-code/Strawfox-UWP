@@ -52,6 +52,7 @@
     <!-- Link the engine stub by default; flip to the real Gecko import lib
          once tools/build-gecko-uwp.ps1 has produced it. -->
     <GeckoW10mUseEngineStub Condition="'$(GeckoW10mUseEngineStub)'==''">true</GeckoW10mUseEngineStub>
+    <StrawfoxBrowserSource>$(ProjectDir)..\..\engine\firefox\browser</StrawfoxBrowserSource>
     <GeckoW10mObj Condition="'$(GeckoW10mObj)'==''">C:\rw-obj</GeckoW10mObj>
     <GeckoW10mClangCl Condition="'$(GeckoW10mClangCl)'==''">C:\Program Files\LLVM\bin\clang-cl.exe</GeckoW10mClangCl>
     <PackageCertificateThumbprint>2817415E0DFAC624BDB99EA60E7DE6BDFA1667ED</PackageCertificateThumbprint>
@@ -112,6 +113,8 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="App.cpp" />
+    <ClCompile Include="WebApps\Bridge.cpp" />
+    <ClInclude Include="WebApps\Bridge.h" />
     <ClCompile Include="MainPage.cpp" />
     <ClCompile Include="client\BrowserPreferences.cpp" />
     <ClCompile Include="client\DownloadBroker.cpp" />
@@ -188,6 +191,7 @@
     <Image Include="Assets\StoreLogo.scale-200.png" />
     <Image Include="Assets\StoreLogo.scale-400.png" />
     <Image Include="Assets\Wide310x150Logo.png" />
+    <Image Include="Assets\LoopbackHelp.png" />
     <Image Include="Assets\SplashScreen.png" />
     <Image Include="Assets\Wide310x150Logo.scale-100.png" />
     <Image Include="Assets\Wide310x150Logo.scale-125.png" />
@@ -235,12 +239,40 @@
       CollectGeckoW10mRuntimeOutputs
     </BuiltProjectOutputGroupDependsOn>
   </PropertyGroup>
-  <Target Name="CollectGeckoW10mRuntimeOutputs">
+  <Import Project="WebApps\WebApps.targets"/>
+  <Target Name="CollectGeckoW10mRuntimeOutputs" DependsOnTargets="PrepareWebAppLauncher;PrepareWebAppChrome">
+    <ItemGroup Condition="'$(Platform)'=='x64' and '$(DesignTimeBuild)'!='true'">
+      <_BuiltProjectOutputGroupOutputIntermediate Include="$(WebAppOutput)Launcher.bin">
+        <FinalOutputPath>$(WebAppOutput)Launcher.bin</FinalOutputPath>
+        <TargetPath>Launcher.bin</TargetPath>
+      </_BuiltProjectOutputGroupOutputIntermediate>
+      <_BuiltProjectOutputGroupOutputIntermediate Include="$(WebAppOutput)browser-sets.js">
+        <FinalOutputPath>$(WebAppOutput)browser-sets.js</FinalOutputPath>
+        <TargetPath>$(WebAppChrome)</TargetPath>
+      </_BuiltProjectOutputGroupOutputIntermediate>
+    </ItemGroup>
     <ItemGroup>
       <!-- Collect through private item types first. Qualifying every metadata
            reference is important here: this target runs while the C++ output
            groups already contain items with their own TargetPath metadata. -->
       <_GeckoW10mRuntimeFile Include="$(GeckoW10mObj)\dist\bin\**\*" Exclude="$(GeckoW10mObj)\dist\bin\application.ini" />
+      <_GeckoW10mRuntimeFile Remove="$(GeckoW10mObj)\dist\bin\$(WebAppChrome)" Condition="'$(Platform)'=='x64' and '$(DesignTimeBuild)'!='true'"/>
+      <!-- Use real source timestamps for incremental AppX deployment, not dist symlink dates. -->
+      <_GeckoW10mRuntimeFile Remove="$(GeckoW10mObj)\dist\bin\browser\modules\AboutNewTab.sys.mjs" />
+      <_BuiltProjectOutputGroupOutputIntermediate Include="$(StrawfoxBrowserSource)\modules\AboutNewTab.sys.mjs">
+        <FinalOutputPath>$(StrawfoxBrowserSource)\modules\AboutNewTab.sys.mjs</FinalOutputPath>
+        <TargetPath>browser\modules\AboutNewTab.sys.mjs</TargetPath>
+      </_BuiltProjectOutputGroupOutputIntermediate>
+      <_GeckoW10mRuntimeFile Remove="$(GeckoW10mObj)\dist\bin\browser\modules\AboutNewTabRedirector.sys.mjs" />
+      <_BuiltProjectOutputGroupOutputIntermediate Include="$(StrawfoxBrowserSource)\components\newtab\AboutNewTabRedirector.sys.mjs">
+        <FinalOutputPath>$(StrawfoxBrowserSource)\components\newtab\AboutNewTabRedirector.sys.mjs</FinalOutputPath>
+        <TargetPath>browser\modules\AboutNewTabRedirector.sys.mjs</TargetPath>
+      </_BuiltProjectOutputGroupOutputIntermediate>
+      <_GeckoW10mRuntimeFile Remove="$(GeckoW10mObj)\dist\bin\browser\actors\AboutNewTabChild.sys.mjs" />
+      <_BuiltProjectOutputGroupOutputIntermediate Include="$(StrawfoxBrowserSource)\actors\AboutNewTabChild.sys.mjs">
+        <FinalOutputPath>$(StrawfoxBrowserSource)\actors\AboutNewTabChild.sys.mjs</FinalOutputPath>
+        <TargetPath>browser\actors\AboutNewTabChild.sys.mjs</TargetPath>
+      </_BuiltProjectOutputGroupOutputIntermediate>
       <_GeckoW10mApplicationIni Include="$(GeckoW10mObj)\dist\bin\application.ini" />
       <_BuiltProjectOutputGroupOutputIntermediate Include="@(_GeckoW10mRuntimeFile->'%(FullPath)')">
         <FinalOutputPath>%(_GeckoW10mRuntimeFile.FullPath)</FinalOutputPath>

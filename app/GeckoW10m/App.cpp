@@ -9,6 +9,7 @@
 #include <thread>
 #include <vector>
 #include "MainPage.h"
+#include "WebApps/Bridge.h"
 #include "client/Log.h"
 
 using namespace winrt;
@@ -212,6 +213,7 @@ struct App : ApplicationT<App, winrt::Windows::UI::Xaml::Markup::IXamlMetadataPr
   }
 
   void OnLaunched(LaunchActivatedEventArgs const& args) {
+    if (page_) webapps::Open(L"");
     // The system splash: the shell's own full-screen surface with the package
     // image, held up until the app is ready. If it is still up thirty seconds
     // in, the window that reports itself visible has never actually been on
@@ -257,9 +259,20 @@ struct App : ApplicationT<App, winrt::Windows::UI::Xaml::Markup::IXamlMetadataPr
       if (kind == ActivationKind::Protocol) {
         auto protocolArgs = args.as<ProtocolActivatedEventArgs>();
         if (auto uri = protocolArgs.Uri()) {
-          url = uri.AbsoluteUri();
+          if (uri.SchemeName() == L"strawfox") {
+            if (uri.Host() != L"webapp" || uri.Path() != L"/" ||
+                uri.Query().size() > 2000 || uri.QueryParsed().Size() != 1) return;
+            winrt::Windows::Foundation::Uri target(uri.QueryParsed().GetFirstValueByName(L"url"));
+            if (target.SchemeName() != L"https" || target.Host().empty() ||
+                !target.UserName().empty() || !target.Password().empty()) return;
+            webapps::Open(std::wstring(target.AbsoluteUri()));
+          } else {
+            webapps::Open(L"");
+            url = uri.AbsoluteUri();
+          }
         }
       } else if (kind == ActivationKind::File) {
+        webapps::Open(L"");
         auto fileArgs = args.as<FileActivatedEventArgs>();
         auto files = fileArgs.Files();
         if (files && files.Size() > 0) {

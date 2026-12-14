@@ -286,6 +286,7 @@ void PrepareProfile(const std::wstring& profile,
       "user_pref(\"datareporting.healthreport.uploadEnabled\", false);\n"
       "user_pref(\"telemetry.fog.test.localhost_port\", 0);\n"
       "user_pref(\"telemetry.fog.init_on_shutdown\", false);\n";
+  prefs += "user_pref(\"browser.shell.checkDefaultBrowser\", false);\n";
   prefs += "user_pref(\"browser.startup.page\", 1);\n";
   prefs += "user_pref(\"browser.startup.homepage\", \"about:newtab\");\n";
   prefs += "user_pref(\"browser.sessionstore.resume_from_crash\", false);\n";
@@ -449,6 +450,14 @@ extern "C" int gecko_w10m_gecko_run(const wchar_t* installDir,
   argv.push_back(a0.data());
   argv.push_back(a1.data());
   argv.push_back(a2.data());
+  // The standalone package extends browser-sets.js without changing XUL's build ID.
+  std::string purgeArg = "-purgecaches";
+  const auto toolbarMarker = profile + L"\\strawfox-webapp-toolbar-v7";
+  if (!profile.empty() && ::GetFileAttributesW(toolbarMarker.c_str()) == INVALID_FILE_ATTRIBUTES) {
+    argv.push_back(purgeArg.data());
+    WriteProfileFile(toolbarMarker, "1");
+    Log("bootstrap: refreshing startup caches for Web App toolbar");
+  }
   argv.push_back(nullptr);
 
   mozilla::BootstrapConfig config{};

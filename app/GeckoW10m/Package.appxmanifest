@@ -35,7 +35,7 @@
   <Identity
       Name="Microsoft.MicrosoftEdge.Gecko"
       Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
-      Version="160.0.16.140"
+      Version="160.0.17.140"
       ProcessorArchitecture="x64" />
 
   <mp:PhoneIdentity
@@ -109,6 +109,11 @@
           </uap:Protocol>
         </uap:Extension>
 
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="strawfox">
+            <uap:DisplayName>Strawfox Web Apps</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
         <!-- Local pages, so "open with" offers the browser for them too. -->
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap:FileTypeAssociation Name="geckoweb">

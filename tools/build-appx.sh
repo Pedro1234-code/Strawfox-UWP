@@ -359,15 +359,6 @@ pref("browser.startup.page", 0);
 // first launch after installing landed on about:blank. Do not skip it.
 pref("browser.startup.firstrunSkipsHomepage", false);
 
-// No gamepads on a phone, and looking for them is not free: the raw input
-// calls the service uses are absent from this device's USER32, so it ended up
-// allocating an array for an uninitialised device count and aborting the
-// browser. Fixed in the stub as well; this switches off a service that has
-// nothing to do here anyway.
-pref("dom.gamepad.enabled", false);
-pref("dom.gamepad.extensions.enabled", false);
-pref("dom.gamepad.haptic_feedback.enabled", false);
-
 // A phone suspends an app and then kills it, which Firefox cannot tell from a
 // crash -- so it restored the previous session on every launch and the start
 // page above was never reached. Start fresh instead. To keep tabs across a
@@ -384,40 +375,11 @@ pref("startup.homepage_welcome_url.additional", "");
 pref("startup.homepage_override_url", "");
 pref("browser.aboutwelcome.enabled", false);
 pref("browser.startup.upgradeDialog.enabled", false);
-// Memory. The engine's defaults are a desktop's; these are the values Firefox
-// for Android ships for phones of this class, where the cache sizes below
-// were sized for a machine with a swap file. The phone gives an app a fixed
-// ceiling and ends it past that.
-//
-// Decoded images kept around: 128 MB, not two gigabytes.
-pref("image.mem.surfacecache.max_size_kb", 131072);
-// Pages kept alive for back/forward: two, not a count worked out from the
-// RAM present. Each one is a whole document held in memory.
-pref("browser.sessionhistory.max_total_viewers", 2);
-// The in-memory network cache: 16 MB, not sized from the RAM present.
-pref("browser.cache.memory.capacity", 16384);
-// The JS nursery: 16 MB, not 64.
-pref("javascript.options.mem.nursery.max_kb", 16384);
-// Video a page has handed to Media Source Extensions -- every HLS and DASH
-// player, rutube's included -- is kept until a source buffer holds 150 MB of
-// it, and 20 MB of audio beside that. On a 390 MB ceiling that is the whole
-// app: the Lumia 650 was ended on rutube.ru at 475 MB with the heap doubling
-// in the last minute. 24 MB of video is still half a minute of 720p ahead of
-// the playhead; the player simply asks for the next segment sooner.
-pref("media.mediasource.eviction_threshold.video", 25165824);
-pref("media.mediasource.eviction_threshold.audio", 4194304);
-// The in-memory media cache for plain <video src>: 4 MB per stream instead of
-// 8, and all of them together no more than 24 MB.
-pref("media.memory_cache_max_size", 4096);
-pref("media.memory_caches_combined_limit_kb", 24576);
+// x64 uses Firefox defaults for GC, history, image, network and media caches.
+pref("gecko.lowmem.enabled", false);
 // Tabs in the background are unloaded when memory is tight, and the phone
 // says when that is (gecko_w10m_memory_pressure).
 pref("browser.tabs.unloadOnLowMemory", true);
-// Connection pool sized as on Android.
-pref("network.http.max-connections", 128);
-// Twenty seconds before a script is called slow, as on Android: the CPU is a
-// phone's, and the dialog offering to stop it cannot be answered here yet.
-pref("dom.max_script_run_time", 20);
 // CSS error reporting is work done for a console nobody opens.
 pref("layout.css.report_errors", false);
 // The session file every ten seconds rather than fifteen: it is what survives
@@ -446,10 +408,6 @@ pref("security.pki.crlite_mode", 0);
 // denied" from RustBreachAlerts) and nothing here needs them.
 pref("signon.management.page.breach-alerts.enabled", false);
 pref("browser.urlbar.trustPanel.featureGate", false);
-
-// No HTTP/3: QUIC over UDP on this phone's stack is an unknown, and a stuck
-// QUIC attempt looks exactly like a page that never loads.
-pref("network.http.http3.enable", false);
 
 // mobile-config-firefox (postmarketOS): a phone-shaped chrome for desktop
 // Firefox. Autoconfig loads its modules from mobile-config-firefox/ under the
@@ -498,20 +456,8 @@ pref("media.wmf.dxva.enabled", true);
 pref("media.wmf.dxva.d3d11.enabled", true);
 pref("media.sanity-test.disabled", true);
 
-// The Adreno in this phone decodes H.264 and nothing else: Windows 10 Mobile
-// ships no VP9 or AV1 decoder, so those codecs land on the CPU, where four
-// ARM32 cores manage about 360p. Sites that offer a choice -- YouTube offers
-// VP9 first -- have to be told we cannot take it.
-//
-// Not with these prefs, though. Switching the codecs off browser-wide takes
-// them from every site, including ones with nothing else to fall back to, and
-// a site with no H.264 ladder has nothing left to play. h264ify has done this
-// for years without that: it answers "no" to VP8, VP9 and AV1 inside the page,
-// on YouTube only, and YouTube picks H.264 out of the ladder it was going to
-// offer anyway. That is in the vendored config now; the hosts it does it on
-// are gecko.h264ify.hosts, and everywhere else the browser keeps every codec
-// Firefox ships with.
-pref("gecko.h264ify.hosts", "youtube.com,youtube-nocookie.com");
+// Let the x64 media stack negotiate codecs without the mobile video cap.
+pref("gecko.h264ify.hosts", "");
 // PlayReady through the phone, offered to these hosts only: their page
 // script sees a com.microsoft.playready key system whose license exchange
 // runs on the phone's own PlayReady (see gecko_spotify in the autoconfig and
@@ -531,15 +477,6 @@ pref("gecko.spotify.hosts", "");
 // stays on.
 pref("privacy.fingerprintingProtection.overrides",
      "-ScreenRect,-ScreenAvailRect,-WindowOuterSize");
-
-// One hardware-decoded video at a time. The pre-roll ad on vkvideo.ru is a
-// second <video> with a decoder of its own, and 16 ms after the second DXVA
-// session was configured the Adreno's D3D11 driver went into an endless
-// recursion and blew its stack -- 0xc00000fd, qcdx11um8996.dll+0x73503
-// calling +0x71b73 calling +0x73503, all the way down. Upstream allows eight
-// at once; this phone manages one. The ad is 360p and the CPU has never had
-// trouble with 360p, so the one that gets the GPU is the one that needs it.
-pref("media.wmf.dxva.max-videos", 1);
 
 // And whatever decoders there are share a single D3D11 device instead of
 // making one each. Firefox does this on Windows already; the blocklist is

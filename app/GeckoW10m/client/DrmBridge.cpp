@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "client/DrmBridge.h"
+#include "WebApps/Bridge.h"
 
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -249,7 +250,9 @@ void Handle(std::string json) {
     JsonObject msg = JsonObject::Parse(Widen(json.c_str()));
     id = msg.GetNamedNumber(L"id", 0);
     std::wstring op(msg.GetNamedString(L"op", L""));
-    if (op == L"file.open-download") {
+    if (op == L"webapp.ready" || op == L"webapp.install" || op == L"webapp.export") {
+      webapps::Handle(msg, gReply);
+    } else if (op == L"file.open-download") {
       DownloadBroker::LaunchDownloadedFile(std::wstring(msg.GetNamedString(L"path", L"")));
     } else if (op == L"drm.info") {
       HandleInfo(id);

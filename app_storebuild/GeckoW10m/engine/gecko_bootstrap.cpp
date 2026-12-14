@@ -288,6 +288,7 @@ void PrepareProfile(const std::wstring& profile,
       "user_pref(\"datareporting.healthreport.uploadEnabled\", false);\n"
       "user_pref(\"telemetry.fog.test.localhost_port\", 0);\n"
       "user_pref(\"telemetry.fog.init_on_shutdown\", false);\n";
+  prefs += "user_pref(\"browser.shell.checkDefaultBrowser\", false);\n";
   prefs += "user_pref(\"browser.startup.page\", 1);\n";
   prefs += "user_pref(\"browser.startup.homepage\", \"about:newtab\");\n";
   prefs += "user_pref(\"browser.sessionstore.resume_from_crash\", false);\n";

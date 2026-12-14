@@ -152,6 +152,7 @@ HRESULT UwpDefaultCaptureClient(void** client) {
   }
 }
 EngineView* gActiveEngineView = nullptr;
+bool gXboxAbsolutePointer = false;
 
 std::mutex gClipboardMutex;
 std::wstring gClipboardText;
@@ -638,9 +639,10 @@ EngineView::EngineView(int32_t pixelWidth, int32_t pixelHeight,
       rawPerView_(rawPerView > 0 ? rawPerView : 1.0),
       usePhysicalScreenRoom_(usePhysicalScreenRoom) {
   try {
-    xboxGamepad_ =
+    gXboxAbsolutePointer =
         winrt::Windows::System::Profile::AnalyticsInfo::VersionInfo()
-            .DeviceFamily() == L"Windows.Xbox" &&
+            .DeviceFamily() == L"Windows.Xbox";
+    xboxGamepad_ = gXboxAbsolutePointer &&
         ::SetEnvironmentVariableW(L"GECKO_W10M_XBOX_GAMEPAD", L"1");
     if (xboxGamepad_) {
       ::_putenv_s("GECKO_W10M_XBOX_GAMEPAD", "1");
@@ -1327,7 +1329,8 @@ bool EngineView::Resolve() {
           // have covered a working GPU path for ever.
           if (strstr(text, "took the swap chain")) {
             g_panelPresenting.store(true);
-          } else if (!Log::Verbose() && !strstr(text, "fail") &&
+          } else if (!Log::Verbose() && !strstr(text, "diag: dxgi-pacing ") &&
+                     !strstr(text, "fail") &&
                      !strstr(text, "FAIL") && !strstr(text, "error") &&
                      !strstr(text, "lost") && !strstr(text, "reset") &&
                      !strstr(text, "resized")) {
@@ -1552,9 +1555,6 @@ void EngineView::FollowTextInput() {
     }
     ApplyInputKind(static_cast<int32_t>(state & 0xff));
     const bool focused = sink_.Focus(FocusState::Programmatic);
-    if (gamepadMode_) {
-      return;
-    }
     if (controllerConnected) {
       const bool shown = pane.TryShow();
       Log::Write(L"view: engine asked for text input with a controller, sink " +
@@ -1845,7 +1845,17 @@ void EngineView::CursorChanged(int32_t cursor) {
       case 14: type = CoreCursorType::Help; break;
       case 24:
       case 27: type = CoreCursorType::UniversalNo; break;
-      case 34:
+      case 34:  // CSS cursor: none
+        // Xbox needs the CoreWindow cursor for absolute mouse input.
+        // Only the pointer-lock path above has a relative input stream.
+        if (gXboxAbsolutePointer) {
+          static bool reported = false;
+          if (!reported) {
+            reported = true;
+            Log::Write(L"cursor: CSS none requested without pointer lock, keeping Xbox arrow");
+          }
+          break;
+        }
         window.PointerCursor(nullptr);
         return;
       default: break;
@@ -2513,7 +2523,7 @@ void EngineView::SetGamepadMode(bool enabled, bool showStatus) {
   if (enabled) {
     sink_.PreventKeyboardDisplayOnProgrammaticFocus(true);
     PostToUi([this]() {
-      if (!gamepadMode_) {
+      if (!gamepadMode_ || (wanted_ && wanted_() == 1)) {
         return;
       }
       try {
@@ -2556,10 +2566,12 @@ void EngineView::SetGamepadMode(bool enabled, bool showStatus) {
     Canvas::SetZIndex(gamepadStatus_, 100);
     room.Children().Append(gamepadStatus_);
   }
-  gamepadStatusText_.Text(enabled ? L"Game Controls · Hold and release Menu to browse"
-                                  : L"Browsing Controls");
+  gamepadStatusText_.TextWrapping(TextWrapping::Wrap);
+  gamepadStatusText_.Text(enabled
+      ? L"Game Controls · Hold Menu (☰) for 1 second, then release to browse"
+      : L"Browsing · Press and hold the right stick (R3) for 1 second, then release to play");
   gamepadStatus_.Visibility(Visibility::Visible);
-  gamepadStatusUntil_ = ::GetTickCount64() + 2500;
+  gamepadStatusUntil_ = ::GetTickCount64() + 4500;
 }
 
 void EngineView::ResetGamepadMode() {
@@ -2674,10 +2686,11 @@ static void ShowGamepadHelp(uint32_t automaticRequest, uint32_t manualRequest) {
         TextBlock instructions;
         instructions.TextWrapping(TextWrapping::Wrap);
         instructions.Text(
-            L"Switch to Game Controls? The controller will send input "
-            L"to the site. You can also press and hold "
-            L"the right stick, then release it. To return to browsing, "
-            L"hold and release Menu (☰).");
+            L"Game Controls sends controller input directly to the site.\n\n"
+            L"To play, select Use game controls below. While browsing, you can also "
+            L"press the right stick in (R3), hold for about a second, then release.\n\n"
+            L"To return to browsing, hold Menu (☰) for about a second, then release. "
+            L"A quick press sends Menu to the game.");
         content.Children().Append(instructions);
 
         CheckBox showAgain;
