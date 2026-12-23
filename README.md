@@ -15,7 +15,6 @@ Comparison with the Xbox's built-in Edge browser:
 
 | Capability | Edge on Xbox | Strawfox |
 | --- | --- | --- |
-| USB mouse input | Native mouse support | Native mouse support |
 | System PWA support | Unavailable | PWAs can be installed and appear on Xbox like any other app/game |
 | Memory available to the browser | Subject to Edge's Xbox memory limit | Up to 5 GB available to the app |
 | Tabs in the background | No background multi-tab browsing | Multiple tabs can remain active in the background |
