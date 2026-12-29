@@ -28,17 +28,17 @@
     app/GeckoW10m/build-number.txt.
   -->
   <Identity
-      Name="60672TripodFound.StrawfoxGamingBrowser"
+      Name="60672TripodFound.StrawfoxBrowser"
       Publisher="CN=70CF1695-06B3-4B57-8DCD-3788C28AED2F"
       Version="160.0.20.0"
       ProcessorArchitecture="x64" />
 
   <mp:PhoneIdentity
-      PhoneProductId="4ef2be66-bc89-4f9c-85c0-c492c940f260"
+      PhoneProductId="faf39cfa-6fbe-470d-9409-954cd4b53972"
       PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
   <Properties>
-    <DisplayName>Strawfox Gaming Browser</DisplayName>
+    <DisplayName>Strawfox Browser</DisplayName>
     <PublisherDisplayName>TripodFound</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -59,8 +59,8 @@
                  Executable="GeckoW10m.exe"
                  EntryPoint="Gecko.App">
       <uap:VisualElements
-          DisplayName="Strawfox Gaming Browser"
-          Description="Play the best games on Strawfox Browser!"
+          DisplayName="Strawfox"
+          Description="Browse the web with Strawfox Browser!"
           BackgroundColor="#1C1B22"
           Square150x150Logo="Assets\Square150x150Logo.png"
           Square44x44Logo="Assets\Square44x44Logo.png">
@@ -138,6 +138,7 @@
 
     <!-- JIT. The whole reason a real Gecko engine can run here. -->
     <rescap:Capability Name="codeGeneration" />
+    <rescap:Capability Name="hevcPlayback" />
     <!-- Ask Xbox for the foreground game resource partition. Large threaded
          WebAssembly titles can require a contiguous 1.5 GiB heap in addition
          to decoded graphics, audio and the browser itself. -->

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "client/DownloadBroker.h"
+#include "client/DrmBridge.h"
 
 #include <winrt/Windows.Storage.AccessCache.h>
 #include <winrt/Windows.Storage.FileProperties.h>
@@ -270,11 +271,13 @@ void MonitorDownloads() {
           break;
         }
         try {
+          const std::wstring source(file.Path());
           auto copied = file.CopyAsync(
                                 destination, file.Name(),
                                 NameCollisionOption::GenerateUniqueName)
                             .get();
           file.DeleteAsync(StorageDeleteOption::PermanentDelete).get();
+          DrmBridge::DownloadMoved(source, std::wstring(copied.Path()));
           next.erase(name);
           Log::Write(L"download: saved", std::wstring(copied.Path()));
         } catch (winrt::hresult_error const& error) {

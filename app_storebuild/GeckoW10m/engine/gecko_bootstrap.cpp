@@ -215,9 +215,8 @@ void SeedProfileCaches(const std::wstring& install,
 void PrepareProfile(const std::wstring& profile,
                     const std::wstring& downloadDirectory, int width,
                     int height, double scale) {
-  if (width <= 0 || height <= 0) {
-    return;
-  }
+  // Store policies must also be seeded before the first layout pass.
+  if (!(scale > 0)) scale = 1.0;
   const int cssWidth = static_cast<int>(width / (scale > 0 ? scale : 1.0));
   const int cssHeight = static_cast<int>(height / (scale > 0 ? scale : 1.0));
 
@@ -227,7 +226,9 @@ void PrepareProfile(const std::wstring& profile,
       "\"width\":\"" + std::to_string(cssWidth) + "\","
       "\"height\":\"" + std::to_string(cssHeight) + "\","
       "\"sizemode\":\"maximized\"}}}\n";
-  WriteProfileFile(profile + L"\\xulstore.json", store);
+  if (cssWidth > 0 && cssHeight > 0) {
+    WriteProfileFile(profile + L"\\xulstore.json", store);
+  }
 
   std::string scaleText = std::to_string(scale);
   std::wstring downloadPath = downloadDirectory.empty()
@@ -260,6 +261,7 @@ void PrepareProfile(const std::wstring& profile,
       "user_pref(\"permissions.default.camera\", 0);\n"
       "user_pref(\"permissions.default.microphone\", 0);\n"
       "user_pref(\"strawfox.downloads.disabled\", true);\n"
+      "user_pref(\"strawfox.addons.themesOnly\", true);\n"
       "user_pref(\"devtools.policy.disabled\", true);\n"
       "// Use the FolderPicker-authorized directory directly. The private "
       "staging path is only a fallback before authorization.\n"
@@ -294,6 +296,16 @@ void PrepareProfile(const std::wstring& profile,
   prefs += "user_pref(\"browser.sessionstore.resume_from_crash\", false);\n";
   prefs += "user_pref(\"browser.sessionstore.resume_session_once\", false);\n";
   prefs += "user_pref(\"browser.sessionstore.resuming_after_os_restart\", false);\n";
+  wchar_t xbox[2]{};
+  if (GetEnvironmentVariableW(L"STRAWFOX_XBOX", xbox, 2) == 1 &&
+      xbox[0] == L'1') {
+    // ScrollbarDrawingWin applies system metrics after the CSS override.
+    // Xbox has no desktop window metrics we can rely on for the gutter.
+    prefs +=
+        "user_pref(\"widget.non-native-theme.win.scrollbar.use-system-size\", false);\n"
+        "user_pref(\"widget.non-native-theme.scrollbar.size.override\", 17);\n";
+    Log("view: Xbox classic scrollbars, 17 CSS px");
+  }
   WriteProfileFile(profile + L"\\user.js", prefs);
   Log("bootstrap: profile window " + std::to_string(cssWidth) + "x" +
       std::to_string(cssHeight) + " at " + scaleText + " device pixels per CSS pixel");

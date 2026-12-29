@@ -361,9 +361,9 @@
     <Language Code="zu-za" InMinimumRequirementSet="true" />
   </SupportedLocales>
   <ProductReservedInfo>
-    <MainPackageIdentityName>60672TripodFound.StrawfoxGamingBrowser</MainPackageIdentityName>
+    <MainPackageIdentityName>60672TripodFound.StrawfoxBrowser</MainPackageIdentityName>
     <ReservedNames>
-      <ReservedName>Strawfox Gaming Browser</ReservedName>
+      <ReservedName>Strawfox Browser</ReservedName>
     </ReservedNames>
   </ProductReservedInfo>
   <AccountPackageIdentityNames>
@@ -372,10 +372,11 @@
     <MainPackageIdentityName>60672TripodFound.Dixercord</MainPackageIdentityName>
     <MainPackageIdentityName>60672TripodFound.DockVita</MainPackageIdentityName>
     <MainPackageIdentityName>60672TripodFound.EML-EducandrioMonteiroLobato</MainPackageIdentityName>
+    <MainPackageIdentityName>60672TripodFound.StrawfoxGamingBrowser</MainPackageIdentityName>
     <MainPackageIdentityName>60672TripodFound.ViajantedoEspao</MainPackageIdentityName>
     <MainPackageIdentityName>60672TripodFound.Windows11Setup</MainPackageIdentityName>
     <MainPackageIdentityName>60672TripodFound.WinstonKange-TheUltimateAdventure</MainPackageIdentityName>
     <MainPackageIdentityName>60672TripodFound.243020F03027B</MainPackageIdentityName>
   </AccountPackageIdentityNames>
-  <PackageInfoList LandingUrl="https://devcenterapi.dce.mp.microsoft.com/dashboard/Application?appId=9PDLCLWD9TLN" />
+  <PackageInfoList LandingUrl="https://devcenterapi.dce.mp.microsoft.com/dashboard/Application?appId=9PHBJXCDMN7Q" />
 </StoreAssociation>

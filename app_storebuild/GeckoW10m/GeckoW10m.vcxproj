@@ -100,6 +100,7 @@
   <ItemGroup>
     <ClInclude Include="pch.h" />
     <ClInclude Include="MainPage.h" />
+    <ClInclude Include="client\MemoryPressure.h" />
     <ClInclude Include="client\BrowserPreferences.h" />
     <ClInclude Include="client\DownloadBroker.h" />
     <ClInclude Include="client\SearchEngines.h" />

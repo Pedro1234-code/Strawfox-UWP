@@ -16,6 +16,7 @@
 
 #include "client/Log.h"
 #include "client/DownloadBroker.h"
+#include <atomic>
 
 namespace gecko_w10m::client {
 
@@ -27,7 +28,7 @@ using namespace winrt::Windows::Media::Protection::PlayReady;
 using winrt::Windows::Security::Cryptography::CryptographicBuffer;
 using winrt::Windows::Storage::Streams::IBuffer;
 
-void (*gReply)(const char*) = nullptr;
+std::atomic<void (*)(const char*)> gReply{nullptr};
 std::mutex gLock;
 // One license-acquisition request per session, kept until the response.
 std::map<std::wstring, PlayReadyLicenseAcquisitionServiceRequest> gRequests;
@@ -63,8 +64,8 @@ hstring ToBase64(array_view<uint8_t const> bytes) {
 }
 
 void Send(JsonObject const& obj) {
-  if (gReply) {
-    gReply(Narrow(obj.Stringify()).c_str());
+  if (auto reply = gReply.load()) {
+    reply(Narrow(obj.Stringify()).c_str());
   }
 }
 
@@ -251,7 +252,7 @@ void Handle(std::string json) {
     id = msg.GetNamedNumber(L"id", 0);
     std::wstring op(msg.GetNamedString(L"op", L""));
     if (op == L"webapp.ready" || op == L"webapp.install" || op == L"webapp.export") {
-      webapps::Handle(msg, gReply);
+      webapps::Handle(msg, gReply.load());
     } else if (op == L"file.open-download") {
       DownloadBroker::LaunchDownloadedFile(std::wstring(msg.GetNamedString(L"path", L"")));
     } else if (op == L"drm.info") {
@@ -273,6 +274,20 @@ void Handle(std::string json) {
 }  // namespace
 
 void DrmBridge::SetReply(void (*reply)(const char*)) { gReply = reply; }
+
+void DrmBridge::DownloadMoved(const std::wstring& source,
+                              const std::wstring& destination) noexcept {
+  try {
+    winrt::Windows::Data::Json::JsonObject message;
+    using winrt::Windows::Data::Json::JsonValue;
+    message.SetNamedValue(L"op", JsonValue::CreateStringValue(L"file.download-moved"));
+    message.SetNamedValue(L"source", JsonValue::CreateStringValue(source));
+    message.SetNamedValue(L"destination", JsonValue::CreateStringValue(destination));
+    Send(message);
+  } catch (...) {
+    Log::Write(L"download: could not update download list");
+  }
+}
 
 void DrmBridge::OnMessage(const char* json) {
   if (!json) return;

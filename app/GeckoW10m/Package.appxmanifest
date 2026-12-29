@@ -148,6 +148,7 @@
 
     <!-- JIT. The whole reason a real Gecko engine can run here. -->
     <rescap:Capability Name="codeGeneration" />
+    <rescap:Capability Name="hevcPlayback" />
     <!-- Ask Xbox for the foreground game resource partition. Large threaded
          WebAssembly titles can require a contiguous 1.5 GiB heap in addition
          to decoded graphics, audio and the browser itself. -->

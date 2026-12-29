@@ -292,6 +292,16 @@ void PrepareProfile(const std::wstring& profile,
   prefs += "user_pref(\"browser.sessionstore.resume_from_crash\", false);\n";
   prefs += "user_pref(\"browser.sessionstore.resume_session_once\", false);\n";
   prefs += "user_pref(\"browser.sessionstore.resuming_after_os_restart\", false);\n";
+  wchar_t xbox[2]{};
+  if (GetEnvironmentVariableW(L"STRAWFOX_XBOX", xbox, 2) == 1 &&
+      xbox[0] == L'1') {
+    // ScrollbarDrawingWin applies system metrics after the CSS override.
+    // Xbox has no desktop window metrics we can rely on for the gutter.
+    prefs +=
+        "user_pref(\"widget.non-native-theme.win.scrollbar.use-system-size\", false);\n"
+        "user_pref(\"widget.non-native-theme.scrollbar.size.override\", 17);\n";
+    Log("view: Xbox classic scrollbars, 17 CSS px");
+  }
   WriteProfileFile(profile + L"\\user.js", prefs);
   Log("bootstrap: profile window " + std::to_string(cssWidth) + "x" +
       std::to_string(cssHeight) + " at " + scaleText + " device pixels per CSS pixel");

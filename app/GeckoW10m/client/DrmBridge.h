@@ -23,6 +23,8 @@ class DrmBridge {
   // Called by the engine, on its main thread, with each message. Work goes
   // to a worker thread; replies come back through the reply function.
   static void OnMessage(const char* json);
+  static void DownloadMoved(const std::wstring& source,
+                            const std::wstring& destination) noexcept;
   static void SetReply(void (*reply)(const char*));
 };
 

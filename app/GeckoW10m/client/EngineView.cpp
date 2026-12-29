@@ -6,6 +6,7 @@
 #include <winrt/Windows.Storage.Streams.h>
 
 #include "client/EngineView.h"
+#include "client/MemoryPressure.h"
 #include <winrt/Windows.System.Profile.h>
 
 #include <audioclient.h>
@@ -898,6 +899,24 @@ void EngineView::WireKeyboard() {
     return result;
   };
 
+  // CoreWindow forwards paste shortcuts to Gecko. Cancel only the native
+  // TextBox paste for those chords, before the sink echoes the clipboard as
+  // typed text. Touch/IME paste has no physical chord and still uses the sink.
+  sink_.Paste([this](auto const&, auto const& args) {
+    if (!key2_ || !typing_) return;
+    using winrt::Windows::System::VirtualKey;
+    using winrt::Windows::UI::Core::CoreVirtualKeyStates;
+    auto current = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread();
+    auto pressed = [&current](VirtualKey key) {
+      return (current.GetKeyState(key) & CoreVirtualKeyStates::Down) ==
+             CoreVirtualKeyStates::Down;
+    };
+    if ((pressed(VirtualKey::Control) && pressed(VirtualKey::V)) ||
+        (pressed(VirtualKey::Shift) && pressed(VirtualKey::Insert))) {
+      args.Handled(true);
+    }
+  });
+
   auto isModifier = [](int32_t code) {
     return code == 16 || code == 17 || code == 18 || code == 91 || code == 92;
   };
@@ -1121,6 +1140,7 @@ bool EngineView::Resolve() {
   if (!xul) {
     return false;
   }
+  gecko_w10m::client::SyncMemoryPressure();
   copy_ = reinterpret_cast<CopyFn>(::GetProcAddress(xul, "gecko_w10m_frame_copy"));
   if (!gClipboardBrokerInstalled) {
     using SetClipboardBrokerFn = void (*)(const ClipboardBroker*);

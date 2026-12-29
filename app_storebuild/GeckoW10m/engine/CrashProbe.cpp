@@ -1492,14 +1492,25 @@ void ReportPreviousTrace(const std::wstring& localState) {
     return;
   }
 
+  // MapTrace reopens the file for write immediately after this function.
+  // Empty and invalid traces must release both handles too (sharing violation).
+  struct PreviousTrace {
+    TraceFile* view;
+    ~PreviousTrace() {
+      ::UnmapViewOfFile(view);
+      ::CloseHandle(gTraceMapping);
+      ::CloseHandle(gTraceFile);
+      gTraceMapping = nullptr;
+      gTraceFile = INVALID_HANDLE_VALUE;
+    }
+  } previous{trace};
+
   if (trace->magic != kTraceMagic) {
     Log::Write(L"trace: the previous run's trace file is not one");
-    ::UnmapViewOfFile(trace);
     return;
   }
   if (trace->written == 0) {
     Log::Write(L"trace: the previous run wrote no samples");
-    ::UnmapViewOfFile(trace);
     return;
   }
 
@@ -1527,13 +1538,6 @@ void ReportPreviousTrace(const std::wstring& localState) {
     }
     Log::WriteFromFault(L"trace: " + where);
   }
-
-  ::UnmapViewOfFile(trace);
-  // Reopened for writing by the sampler.
-  if (gTraceMapping) ::CloseHandle(gTraceMapping);
-  if (gTraceFile != INVALID_HANDLE_VALUE) ::CloseHandle(gTraceFile);
-  gTraceMapping = nullptr;
-  gTraceFile = INVALID_HANDLE_VALUE;
 }
 
 // Resolving a module per sample would cost more than the sample; the handles

@@ -12,6 +12,7 @@
 #include <thread>
 
 #include "client/Log.h"
+#include "client/MemoryPressure.h"
 #include "client/DownloadBroker.h"
 #include "engine/CrashProbe.h"
 #include "engine/GeckoRuntimeHost.h"
@@ -126,40 +127,26 @@ MainPage::MainPage() {
     const auto mb = [](uint64_t bytes) {
       return std::to_wstring(bytes / (1024 * 1024)) + L" MB";
     };
-    Log::Write(L"mem: the app may use " + mb(MemoryManager::AppMemoryUsageLimit()) +
-               L", using " + mb(MemoryManager::AppMemoryUsage()) + L", level " +
-               std::to_wstring(static_cast<int>(MemoryManager::AppMemoryUsageLevel())));
-    MemoryManager::AppMemoryUsageLimitChanging([mb](auto&&, auto&& args) {
-      Log::Write(L"mem: the limit is changing from " + mb(args.OldLimit()) +
-                 L" to " + mb(args.NewLimit()));
-    });
-    MemoryManager::AppMemoryUsageIncreased([mb](auto&&, auto&&) {
-      const auto level = MemoryManager::AppMemoryUsageLevel();
-      Log::Write(L"mem: the system says usage went UP a level -- now " +
-                 std::to_wstring(static_cast<int>(level)) +
-                 L" at " + mb(MemoryManager::AppMemoryUsage()) + L" of " +
-                 mb(MemoryManager::AppMemoryUsageLimit()));
-      if (HMODULE xul = ::GetModuleHandleW(L"xul.dll")) {
-        using PressureFn = void(__cdecl*)(int32_t);
-        if (auto fn = reinterpret_cast<PressureFn>(
-                ::GetProcAddress(xul, "gecko_w10m_memory_pressure"))) {
-          fn(static_cast<int32_t>(level));
-        }
-      }
-    });
-    MemoryManager::AppMemoryUsageDecreased([mb](auto&&, auto&&) {
-      const auto level = MemoryManager::AppMemoryUsageLevel();
-      Log::Write(L"mem: usage went down a level -- now " +
-                 std::to_wstring(static_cast<int>(level)) +
-                 L" at " + mb(MemoryManager::AppMemoryUsage()));
-      if (HMODULE xul = ::GetModuleHandleW(L"xul.dll")) {
-        using PressureFn = void(__cdecl*)(int32_t);
-        if (auto fn = reinterpret_cast<PressureFn>(
-                ::GetProcAddress(xul, "gecko_w10m_memory_pressure"))) {
-          fn(static_cast<int32_t>(level));
-        }
-      }
-    });
+    auto syncLevel = [mb](auto&&, auto&&) {
+      gecko_w10m::client::SyncMemoryPressure(true);
+      try {
+        Log::Write(L"mem: usage level " +
+                   std::to_wstring(static_cast<int>(MemoryManager::AppMemoryUsageLevel())) +
+                   L" at " + mb(MemoryManager::AppMemoryUsage()));
+      } catch (const winrt::hresult_error&) {}
+    };
+    MemoryManager::AppMemoryUsageIncreased(syncLevel);
+    MemoryManager::AppMemoryUsageDecreased(syncLevel);
+    gecko_w10m::client::SyncMemoryPressure();
+    try {
+      Log::Write(L"mem: the app may use " + mb(MemoryManager::AppMemoryUsageLimit()) +
+                 L", using " + mb(MemoryManager::AppMemoryUsage()) + L", level " +
+                 std::to_wstring(static_cast<int>(MemoryManager::AppMemoryUsageLevel())));
+      MemoryManager::AppMemoryUsageLimitChanging([mb](auto&&, auto&& args) {
+        Log::Write(L"mem: the limit is changing from " + mb(args.OldLimit()) +
+                   L" to " + mb(args.NewLimit()));
+      });
+    } catch (const winrt::hresult_error&) {}
     // Every ten seconds for the first two minutes, then every thirty: the
     // app's own usage, and beside it what the whole phone is doing -- CPU
     // busy since the last sample, memory free. A launch that took seventy
@@ -174,6 +161,7 @@ MainPage::MainPage() {
       while (true) {
         ::Sleep(::GetTickCount64() - started < 120000 ? 10000 : 30000);
         try {
+          gecko_w10m::client::SyncMemoryPressure();
           std::wstring line = L"mem: using " + mb(MemoryManager::AppMemoryUsage()) +
                               L" of " + mb(MemoryManager::AppMemoryUsageLimit()) +
                               L", level " +
@@ -300,6 +288,7 @@ MainPage::MainPage() {
   // pointer coordinates, swap-chain size or the physical DPI used by APZ.
   constexpr double kXboxDesktopScale = 0.70;
   if (IsXbox()) {
+    ::SetEnvironmentVariableW(L"STRAWFOX_XBOX", L"1");
     cssScale *= kXboxDesktopScale;
     Log::Write(L"view: Xbox desktop scale 70%, Gecko CSS scale " +
                std::to_wstring(cssScale));
