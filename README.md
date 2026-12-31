@@ -207,6 +207,8 @@ Computershik73 for the ARM32 UWP port.
 
 Codex.
 
+Jadyx devs for the Permafrost memory pagination system, which I adapted for this project.
+
 Whoever found the mouse workaround on Xbox.
 
 ## License
